@@ -68,6 +68,7 @@ const PetDetail = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [hasAdoptedPet, setHasAdoptedPet] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -79,10 +80,23 @@ const PetDetail = () => {
     reason: ''
   });
 
+  // Get tomorrow's date at 3 PM as default
+  const getDefaultAppointmentDateTime = () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(15, 0, 0, 0); // 3 PM
+    
+    const dateStr = tomorrow.toISOString().split('T')[0];
+    const timeStr = '15:00';
+    
+    return { date: dateStr, time: timeStr };
+  };
+  
+  const defaultDateTime = getDefaultAppointmentDateTime();
   // Appointment form state
   const [appointmentData, setAppointmentData] = useState({
-    date: '',
-    time: '',
+    date: defaultDateTime.date,
+    time: defaultDateTime.time,
     type: 'checkup',
     reason: ''
   });
@@ -94,6 +108,7 @@ const PetDetail = () => {
       fetchFeedback();
       if (user) {
         checkFavorite();
+        checkAdoptionStatus();
       }
     }
   }, [id, user]);
@@ -206,12 +221,42 @@ const PetDetail = () => {
     }
   };
 
+  const checkAdoptionStatus = async () => {
+    if (!user || !id) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('adoption_applications')
+        .select('status')
+        .eq('pet_id', id)
+        .eq('user_id', user.id)
+        .eq('status', 'approved')
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error checking adoption status:', error);
+      }
+
+      setHasAdoptedPet(!!data);
+    } catch (error) {
+      console.error('Error in checkAdoptionStatus:', error);
+    }
+  };
+
   const handleAdoptionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!user) {
       toast.error("Please log in to submit an adoption application");
       navigate('/login');
+      return;
+    }
+
+    // Check if pet is available for adoption
+    if (pet?.status !== 'available') {
+      toast.error("Pet not available", {
+        description: "This pet is not currently available for adoption."
+      });
       return;
     }
 
@@ -327,7 +372,60 @@ const PetDetail = () => {
     }
 
     try {
+      // Validate date and time fields are filled
+      if (!appointmentData.date || !appointmentData.time) {
+        toast.error("Validation Error", {
+          description: "Please select both date and time for the appointment."
+        });
+        return;
+      }
+
+      // Validate reason is filled
+      if (!appointmentData.reason || !appointmentData.reason.trim()) {
+        toast.error("Validation Error", {
+          description: "Please provide a reason for the appointment."
+        });
+        return;
+      }
+
+      // Check if user has an approved adoption application for this pet
+      const { data: adoptionApp, error: adoptionError } = await supabase
+        .from('adoption_applications')
+        .select('*')
+        .eq('pet_id', id)
+        .eq('user_id', user.id)
+        .eq('status', 'approved')
+        .maybeSingle();
+
+      if (adoptionError) {
+        console.error('Error checking adoption status:', adoptionError);
+      }
+
+      if (!adoptionApp) {
+        toast.error("Not authorized", {
+          description: "You can only book appointments for pets you have adopted."
+        });
+        return;
+      }
+
       const appointmentDateTime = new Date(`${appointmentData.date}T${appointmentData.time}`);
+      const now = new Date();
+
+      // Validate that appointment date/time is valid
+      if (isNaN(appointmentDateTime.getTime())) {
+        toast.error("Invalid date/time", {
+          description: "Please select a valid date and time."
+        });
+        return;
+      }
+
+      // Validate that appointment is not in the past
+      if (appointmentDateTime <= now) {
+        toast.error("Invalid appointment date", {
+          description: "Please select a future date and time for your appointment."
+        });
+        return;
+      }
 
       const { error } = await supabase
         .from('vet_appointments')
@@ -502,14 +600,15 @@ const PetDetail = () => {
                     </DialogContent>
                   </Dialog>
                   
-                  <Dialog open={isAppointmentDialogOpen} onOpenChange={setIsAppointmentDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button size="lg" variant="outline" className="w-full">
-                        <Calendar className="h-4 w-4 mr-2" />
-                        Schedule Appointment
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-md">
+                  {hasAdoptedPet && (
+                    <Dialog open={isAppointmentDialogOpen} onOpenChange={setIsAppointmentDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button size="lg" variant="outline" className="w-full">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          Schedule Appointment
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-md">
                       <DialogHeader>
                         <DialogTitle>Schedule Vet Appointment</DialogTitle>
                         <DialogDescription>
@@ -519,24 +618,88 @@ const PetDetail = () => {
                       <form onSubmit={handleAppointmentSubmit} className="space-y-4">
                         <div className="space-y-2">
                           <Label htmlFor="appointmentDate">Date</Label>
-                          <Input 
-                            id="appointmentDate" 
-                            type="date"
-                            value={appointmentData.date}
-                            onChange={(e) => setAppointmentData({...appointmentData, date: e.target.value})}
-                            min={new Date().toISOString().split('T')[0]}
-                            required 
-                          />
+                          <div className="flex gap-2">
+                            <Input 
+                              id="appointmentDate" 
+                              type="date"
+                              value={appointmentData.date}
+                              onChange={(e) => setAppointmentData({...appointmentData, date: e.target.value})}
+                              min={new Date().toISOString().split('T')[0]}
+                              required
+                              className="flex-1"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id="decrementDate"
+                              onClick={() => {
+                                const currentDate = new Date(appointmentData.date || new Date());
+                                currentDate.setDate(currentDate.getDate() - 1);
+                                const newDate = currentDate.toISOString().split('T')[0];
+                                const minDate = new Date().toISOString().split('T')[0];
+                                if (newDate >= minDate) {
+                                  setAppointmentData({...appointmentData, date: newDate});
+                                }
+                              }}
+                            >
+                              -
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id="incrementDate"
+                              onClick={() => {
+                                const currentDate = new Date(appointmentData.date || new Date());
+                                currentDate.setDate(currentDate.getDate() + 1);
+                                setAppointmentData({...appointmentData, date: currentDate.toISOString().split('T')[0]});
+                              }}
+                            >
+                              +
+                            </Button>
+                          </div>
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="appointmentTime">Time</Label>
-                          <Input 
-                            id="appointmentTime" 
-                            type="time"
-                            value={appointmentData.time}
-                            onChange={(e) => setAppointmentData({...appointmentData, time: e.target.value})}
-                            required 
-                          />
+                          <div className="flex gap-2">
+                            <Input 
+                              id="appointmentTime" 
+                              type="time"
+                              value={appointmentData.time}
+                              onChange={(e) => setAppointmentData({...appointmentData, time: e.target.value})}
+                              required
+                              className="flex-1"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id="decrementTime"
+                              onClick={() => {
+                                const [hours, minutes] = (appointmentData.time || '15:00').split(':').map(Number);
+                                let newHours = hours - 1;
+                                if (newHours < 0) newHours = 23;
+                                setAppointmentData({...appointmentData, time: `${String(newHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`});
+                              }}
+                            >
+                              -
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id="incrementTime"
+                              onClick={() => {
+                                const [hours, minutes] = (appointmentData.time || '15:00').split(':').map(Number);
+                                let newHours = hours + 1;
+                                if (newHours > 23) newHours = 0;
+                                setAppointmentData({...appointmentData, time: `${String(newHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`});
+                              }}
+                            >
+                              +
+                            </Button>
+                          </div>
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="appointmentType">Appointment Type</Label>
@@ -571,6 +734,7 @@ const PetDetail = () => {
                       </form>
                     </DialogContent>
                   </Dialog>
+                  )}
                 </CardContent>
               </Card>
             </div>

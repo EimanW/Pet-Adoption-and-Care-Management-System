@@ -40,9 +40,24 @@ const Dashboard = () => {
   const [editedPetName, setEditedPetName] = useState('');
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
   const [selectedPet, setSelectedPet] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  
+  // Get tomorrow's date at 3 PM as default
+  const getDefaultAppointmentDateTime = () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(15, 0, 0, 0); // 3 PM
+    
+    const dateStr = tomorrow.toISOString().split('T')[0];
+    const timeStr = '15:00';
+    
+    return { date: dateStr, time: timeStr };
+  };
+  
+  const defaultDateTime = getDefaultAppointmentDateTime();
   const [appointmentData, setAppointmentData] = useState({
-    appointment_date: '',
-    appointment_time: '',
+    appointment_date: defaultDateTime.date,
+    appointment_time: defaultDateTime.time,
     reason: '',
     appointment_type: 'checkup'
   });
@@ -295,6 +310,23 @@ const Dashboard = () => {
 
     try {
       const appointmentDateTime = new Date(`${appointmentData.appointment_date}T${appointmentData.appointment_time}`);
+      const now = new Date();
+
+      // Validate that appointment date/time is valid
+      if (isNaN(appointmentDateTime.getTime())) {
+        toast.error("Invalid date/time", {
+          description: "Please select a valid date and time."
+        });
+        return;
+      }
+
+      // Validate that appointment is not in the past
+      if (appointmentDateTime <= now) {
+        toast.error("Invalid appointment date", {
+          description: "Please select a future date and time for your appointment."
+        });
+        return;
+      }
       
       const { error } = await supabase
         .from('vet_appointments')
@@ -432,7 +464,7 @@ const Dashboard = () => {
           </Alert>
         )}
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-6 lg:w-auto">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="my-pets">My Pets</TabsTrigger>
@@ -619,8 +651,8 @@ const Dashboard = () => {
                       </div>
                     ))
                   )}
-                  <Button variant="outline" className="w-full" asChild>
-                    <Link to="/pets">Schedule New Appointment</Link>
+                  <Button variant="outline" className="w-full" onClick={() => setActiveTab('my-pets')}>
+                    Schedule New Appointment
                   </Button>
                 </CardContent>
               </Card>
@@ -735,22 +767,86 @@ const Dashboard = () => {
                                 <div className="grid grid-cols-2 gap-4">
                                   <div className="space-y-2">
                                     <Label htmlFor="date">Date</Label>
-                                    <Input
-                                      id="date"
-                                      type="date"
-                                      min={new Date().toISOString().split('T')[0]}
-                                      value={appointmentData.appointment_date}
-                                      onChange={(e) => setAppointmentData({...appointmentData, appointment_date: e.target.value})}
-                                    />
+                                    <div className="flex gap-2">
+                                      <Input
+                                        id="date"
+                                        type="date"
+                                        min={new Date().toISOString().split('T')[0]}
+                                        value={appointmentData.appointment_date}
+                                        onChange={(e) => setAppointmentData({...appointmentData, appointment_date: e.target.value})}
+                                        className="flex-1"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        id="decrementDate"
+                                        onClick={() => {
+                                          const currentDate = new Date(appointmentData.appointment_date || new Date());
+                                          currentDate.setDate(currentDate.getDate() - 1);
+                                          const newDate = currentDate.toISOString().split('T')[0];
+                                          const minDate = new Date().toISOString().split('T')[0];
+                                          if (newDate >= minDate) {
+                                            setAppointmentData({...appointmentData, appointment_date: newDate});
+                                          }
+                                        }}
+                                      >
+                                        -
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        id="incrementDate"
+                                        onClick={() => {
+                                          const currentDate = new Date(appointmentData.appointment_date || new Date());
+                                          currentDate.setDate(currentDate.getDate() + 1);
+                                          setAppointmentData({...appointmentData, appointment_date: currentDate.toISOString().split('T')[0]});
+                                        }}
+                                      >
+                                        +
+                                      </Button>
+                                    </div>
                                   </div>
                                   <div className="space-y-2">
                                     <Label htmlFor="time">Time</Label>
-                                    <Input
-                                      id="time"
-                                      type="time"
-                                      value={appointmentData.appointment_time}
-                                      onChange={(e) => setAppointmentData({...appointmentData, appointment_time: e.target.value})}
-                                    />
+                                    <div className="flex gap-2">
+                                      <Input
+                                        id="time"
+                                        type="time"
+                                        value={appointmentData.appointment_time}
+                                        onChange={(e) => setAppointmentData({...appointmentData, appointment_time: e.target.value})}
+                                        className="flex-1"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        id="decrementTime"
+                                        onClick={() => {
+                                          const [hours, minutes] = (appointmentData.appointment_time || '15:00').split(':').map(Number);
+                                          let newHours = hours - 1;
+                                          if (newHours < 0) newHours = 23;
+                                          setAppointmentData({...appointmentData, appointment_time: `${String(newHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`});
+                                        }}
+                                      >
+                                        -
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        id="incrementTime"
+                                        onClick={() => {
+                                          const [hours, minutes] = (appointmentData.appointment_time || '15:00').split(':').map(Number);
+                                          let newHours = hours + 1;
+                                          if (newHours > 23) newHours = 0;
+                                          setAppointmentData({...appointmentData, appointment_time: `${String(newHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`});
+                                        }}
+                                      >
+                                        +
+                                      </Button>
+                                    </div>
                                   </div>
                                 </div>
                                 <div className="space-y-2">
@@ -955,8 +1051,8 @@ const Dashboard = () => {
                       </div>
                     ))
                   )}
-                  <Button className="w-full" asChild>
-                    <Link to="/pets">Book New Appointment</Link>
+                  <Button className="w-full" onClick={() => setActiveTab('my-pets')}>
+                    Book New Appointment
                   </Button>
                 </CardContent>
               </Card>

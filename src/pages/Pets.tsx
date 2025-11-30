@@ -35,7 +35,6 @@ const Pets = () => {
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [sizeFilter, setSizeFilter] = useState<string>("all");
   const [ageFilter, setAgeFilter] = useState<string>("all");
-  const [breedFilter, setBreedFilter] = useState("");
   const [pets, setPets] = useState<Pet[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -120,9 +119,9 @@ const Pets = () => {
 
   const filteredPets = pets.filter((pet) => {
     const matchesSearch = 
+      searchTerm === "" ||
       pet.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      pet.breed?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      pet.breed?.toLowerCase().includes(breedFilter.toLowerCase());
+      pet.breed?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = typeFilter === "all" || pet.species?.toLowerCase() === typeFilter.toLowerCase();
     const matchesSize = sizeFilter === "all" || pet.size?.toLowerCase() === sizeFilter.toLowerCase();
     const matchesAge = ageFilter === "all" || 

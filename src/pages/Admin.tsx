@@ -686,22 +686,140 @@ const Admin = () => {
 
   const handleSavePet = async () => {
     try {
+      // Validate required fields
+      if (!petFormData.name || !petFormData.name.trim()) {
+        toast({
+          title: "Validation Error",
+          description: "Pet name is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.species) {
+        toast({
+          title: "Validation Error",
+          description: "Species is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.breed || !petFormData.breed.trim()) {
+        toast({
+          title: "Validation Error",
+          description: "Breed is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.age || petFormData.age === '' || parseInt(petFormData.age) < 0) {
+        toast({
+          title: "Validation Error",
+          description: "Valid age is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.gender) {
+        toast({
+          title: "Validation Error",
+          description: "Gender is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.size) {
+        toast({
+          title: "Validation Error",
+          description: "Size is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.color || !petFormData.color.trim()) {
+        toast({
+          title: "Validation Error",
+          description: "Color is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.description || !petFormData.description.trim()) {
+        toast({
+          title: "Validation Error",
+          description: "Description is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.health_status) {
+        toast({
+          title: "Validation Error",
+          description: "Health status is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.vaccination_status) {
+        toast({
+          title: "Validation Error",
+          description: "Vaccination status is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.energy_level) {
+        toast({
+          title: "Validation Error",
+          description: "Energy level is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.image_url || !petFormData.image_url.trim()) {
+        toast({
+          title: "Validation Error",
+          description: "Image URL is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!petFormData.status) {
+        toast({
+          title: "Validation Error",
+          description: "Status is required",
+          variant: "destructive"
+        });
+        return;
+      }
+
       const petData = {
-        name: petFormData.name,
+        name: petFormData.name.trim(),
         species: petFormData.species,
-        breed: petFormData.breed || null,
-        age: petFormData.age ? parseInt(petFormData.age) : null,
+        breed: petFormData.breed.trim(),
+        age: parseInt(petFormData.age),
         gender: petFormData.gender,
         size: petFormData.size,
-        color: petFormData.color || null,
-        description: petFormData.description || null,
+        color: petFormData.color.trim(),
+        description: petFormData.description.trim(),
         health_status: petFormData.health_status,
         vaccination_status: petFormData.vaccination_status,
         spayed_neutered: petFormData.spayed_neutered,
         good_with_kids: petFormData.good_with_kids,
         good_with_pets: petFormData.good_with_pets,
         energy_level: petFormData.energy_level,
-        image_url: petFormData.image_url || null,
+        image_url: petFormData.image_url.trim(),
         status: petFormData.status
       };
 
