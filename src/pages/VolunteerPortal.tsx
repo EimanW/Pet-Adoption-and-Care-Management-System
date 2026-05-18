@@ -48,7 +48,7 @@ interface Assignment {
 
 const VolunteerPortal = () => {
   const { toast } = useToast();
-  const { user, userRole, signOut } = useAuth();
+  const { user, userRole, signOut, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [volunteerData, setVolunteerData] = useState<VolunteerData | null>(null);
@@ -56,6 +56,7 @@ const VolunteerPortal = () => {
   const [availableActivities, setAvailableActivities] = useState<Activity[]>([]);
 
   useEffect(() => {
+    if (authLoading) return; // wait for auth to initialize
     if (!user) {
       navigate('/login');
       return;
@@ -71,7 +72,7 @@ const VolunteerPortal = () => {
     }
     fetchAllData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, userRole, navigate]);
+  }, [user, userRole, authLoading, navigate]);
 
   const fetchAllData = async () => {
     await Promise.all([

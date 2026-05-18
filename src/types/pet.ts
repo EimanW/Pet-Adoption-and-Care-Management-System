@@ -6,20 +6,25 @@ export type AdoptionStatus = "pending" | "under_review" | "approved" | "rejected
 export interface Pet {
   id: string;
   name: string;
-  type: PetType;
+  species: string;
   breed: string;
-  age: number;
-  size: PetSize;
-  gender: "male" | "female";
-  description: string;
-  image: string;
-  status: PetStatus;
-  vaccinated: boolean;
-  neutered: boolean;
-  medicalHistory: MedicalRecord[];
-  specialNeeds?: string;
-  adoptionFee: number;
-  location: string;
+  age?: number;
+  gender?: string;
+  size?: string;
+  color?: string;
+  description?: string;
+  personality?: string[];
+  health_status?: string;
+  vaccination_status?: string;
+  spayed_neutered?: boolean;
+  good_with_kids?: boolean;
+  good_with_pets?: boolean;
+  energy_level?: string;
+  image_url: string;
+  status: 'available' | 'pending_adoption' | 'adopted';
+  arrival_date?: string;
+  owner_id?: string;
+  adopted_at?: string;
 }
 
 export interface MedicalRecord {
@@ -71,4 +76,16 @@ export interface PetFeedback {
   adoptionDate: string;
   submittedDate: string;
   isVerifiedAdopter: boolean;
+}
+
+export interface Appointment {
+  id: string;
+  user_id: string;
+  pet_id: string;
+  appointment_date: string;
+  reason: string;
+  status: string;
+  notes: string;
+  created_at: string;
+  approved_by?: string; // Added optional approved_by field
 }

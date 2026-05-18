@@ -11,9 +11,11 @@ import { Heart, DollarSign, Package, Users, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 const Donate = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [donationType, setDonationType] = useState<"money" | "supplies">("money");
   const [amount, setAmount] = useState("50");
   const [customAmount, setCustomAmount] = useState("");
@@ -24,6 +26,13 @@ const Donate = () => {
     e.preventDefault();
     setIsSubmitting(true);
 
+    if (!user) {
+      toast.error("Please sign in to make a donation");
+      setIsSubmitting(false);
+      navigate('/login');
+      return;
+    }
+
     try {
       const finalAmount = amount === "custom" ? customAmount : amount;
       const form = e.target as HTMLFormElement;
@@ -32,11 +41,10 @@ const Donate = () => {
       const { error } = await supabase
         .from('donations')
         .insert({
-          user_id: user?.id || null,
+          user_id: isAnonymous ? null : user.id,
           amount: parseFloat(finalAmount),
           donation_type: 'money',
-          is_anonymous: isAnonymous,
-          message: message
+          items: message
         });
 
       if (error) throw error;
@@ -64,6 +72,13 @@ const Donate = () => {
     e.preventDefault();
     setIsSubmitting(true);
 
+    if (!user) {
+      toast.error("Please sign in to register a supply donation");
+      setIsSubmitting(false);
+      navigate('/login');
+      return;
+    }
+
     try {
       const form = e.target as HTMLFormElement;
       const items = (form.elements.namedItem("items") as HTMLTextAreaElement).value;
@@ -71,11 +86,10 @@ const Donate = () => {
       const { error } = await supabase
         .from('donations')
         .insert({
-          user_id: user?.id || null,
+          user_id: isAnonymous ? null : user.id,
           amount: 0, // Supply donations don't have monetary value in the system
           donation_type: 'supplies',
-          is_anonymous: isAnonymous,
-          message: `Supply donation: ${items}`
+          items: items
         });
 
       if (error) throw error;

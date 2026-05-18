@@ -4,28 +4,38 @@
 CREATE TABLE IF NOT EXISTS public.care_articles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
-  slug TEXT UNIQUE NOT NULL,
-  category TEXT NOT NULL,
-  excerpt TEXT NOT NULL,
-  content TEXT NOT NULL,
-  image_url TEXT,
-  author_name TEXT,
-  author_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  read_time TEXT,
-  published_at TIMESTAMPTZ DEFAULT NOW(),
+  medication_name TEXT NOT NULL,
+  dosage TEXT NOT NULL,
+  instructions TEXT NOT NULL,
+  prescribed_date DATE NOT NULL,
+  veterinarian_id UUID REFERENCES auth.users(id) NOT NULL,
+  veterinarian_name TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-ALTER TABLE public.care_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.prescriptions ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Anyone can view published articles"
-  ON public.care_articles FOR SELECT
-  USING (true);
+CREATE POLICY "Pet owners can view their pet prescriptions"
+  ON public.prescriptions FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.adoption_applications aa
+      WHERE aa.pet_id = prescriptions.pet_id
+        AND aa.user_id = auth.uid()
+        AND aa.status = 'approved'
+    )
+    OR public.has_role(auth.uid(), 'vet')
+    OR public.has_role(auth.uid(), 'admin')
+  );
 
-CREATE POLICY "Admins can manage articles"
-  ON public.care_articles FOR ALL
-  USING (public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "Vets can add prescriptions"
+  ON public.prescriptions FOR INSERT
+  WITH CHECK (public.has_role(auth.uid(), 'vet'));
+
+CREATE POLICY "Vets can update their prescriptions"
+  ON public.prescriptions FOR UPDATE
+  USING (veterinarian_id = auth.uid() OR public.has_role(auth.uid(), 'admin'));
 
 -- Create store_products table for User Story 13
 CREATE TABLE IF NOT EXISTS public.store_products (
@@ -101,30 +111,51 @@ CREATE POLICY "Admins can view all order items"
   ON public.order_items FOR SELECT
   USING (public.has_role(auth.uid(), 'admin'));
 
+CREATE POLICY "Users can create items for their own orders"
+  ON public.order_items FOR INSERT
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.store_orders
+      WHERE id = order_id AND user_id = auth.uid()
+    )
+  );
+
 -- Create prescriptions table for User Story 21
 CREATE TABLE IF NOT EXISTS public.prescriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE NOT NULL,
-  adopter_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
-  vet_id UUID REFERENCES auth.users(id) ON DELETE SET NULL NOT NULL,
   medication_name TEXT NOT NULL,
   dosage TEXT NOT NULL,
   instructions TEXT NOT NULL,
-  start_date DATE NOT NULL,
-  end_date DATE,
+  prescribed_date DATE NOT NULL,
+  veterinarian_id UUID REFERENCES auth.users(id) NOT NULL,
+  veterinarian_name TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 ALTER TABLE public.prescriptions ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Adopters can view their pet prescriptions"
+CREATE POLICY "Pet owners can view their pet prescriptions"
   ON public.prescriptions FOR SELECT
-  USING (auth.uid() = adopter_id);
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.adoption_applications aa
+      WHERE aa.pet_id = prescriptions.pet_id
+        AND aa.user_id = auth.uid()
+        AND aa.status = 'approved'
+    )
+    OR public.has_role(auth.uid(), 'vet')
+    OR public.has_role(auth.uid(), 'admin')
+  );
 
-CREATE POLICY "Vets can manage prescriptions"
-  ON public.prescriptions FOR ALL
-  USING (public.has_role(auth.uid(), 'vet'));
+CREATE POLICY "Vets can add prescriptions"
+  ON public.prescriptions FOR INSERT
+  WITH CHECK (public.has_role(auth.uid(), 'vet'));
+
+CREATE POLICY "Vets can update their prescriptions"
+  ON public.prescriptions FOR UPDATE
+  USING (veterinarian_id = auth.uid() OR public.has_role(auth.uid(), 'admin'));
 
 CREATE POLICY "Admins can view all prescriptions"
   ON public.prescriptions FOR SELECT
@@ -319,7 +350,7 @@ CREATE INDEX IF NOT EXISTS idx_care_articles_published ON public.care_articles(p
 CREATE INDEX IF NOT EXISTS idx_store_products_category ON public.store_products(category);
 CREATE INDEX IF NOT EXISTS idx_store_orders_user ON public.store_orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_prescriptions_pet ON public.prescriptions(pet_id);
-CREATE INDEX IF NOT EXISTS idx_prescriptions_adopter ON public.prescriptions(adopter_id);
+CREATE INDEX IF NOT EXISTS idx_prescriptions_vet ON public.prescriptions(veterinarian_id);
 CREATE INDEX IF NOT EXISTS idx_consultations_user ON public.consultations(user_id);
 CREATE INDEX IF NOT EXISTS idx_consultations_vet ON public.consultations(vet_id);
 CREATE INDEX IF NOT EXISTS idx_system_logs_user ON public.system_logs(user_id);

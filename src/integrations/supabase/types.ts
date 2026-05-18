@@ -73,6 +73,54 @@ export type Database = {
           },
         ]
       }
+      care_articles: {
+        Row: {
+          id: string
+          title: string
+          slug: string
+          category: string
+          excerpt: string
+          content: string
+          image_url: string | null
+          author_name: string | null
+          author_id: string | null
+          read_time: string | null
+          published_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          slug: string
+          category: string
+          excerpt: string
+          content: string
+          image_url?: string | null
+          author_name?: string | null
+          author_id?: string | null
+          read_time?: string | null
+          published_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          slug?: string
+          category?: string
+          excerpt?: string
+          content?: string
+          image_url?: string | null
+          author_name?: string | null
+          author_id?: string | null
+          read_time?: string | null
+          published_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       donations: {
         Row: {
           amount: number | null
@@ -294,6 +342,102 @@ export type Database = {
           last_name?: string | null
           phone?: string | null
           updated_at?: string | null
+        }
+        Relationships: []
+      }
+      store_orders: {
+        Row: {
+          id: string
+          user_id: string
+          total_amount: number
+          status: string | null
+          payment_method: string | null
+          shipping_address: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          total_amount: number
+          status?: string | null
+          payment_method?: string | null
+          shipping_address?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          total_amount?: number
+          status?: string | null
+          payment_method?: string | null
+          shipping_address?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      store_products: {
+        Row: {
+          id: string
+          name: string
+          category: string
+          description: string | null
+          price: number
+          image_url: string | null
+          stock_quantity: number | null
+          rating: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          category: string
+          description?: string | null
+          price: number
+          image_url?: string | null
+          stock_quantity?: number | null
+          rating?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          category?: string
+          description?: string | null
+          price?: number
+          image_url?: string | null
+          stock_quantity?: number | null
+          rating?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      order_items: {
+        Row: {
+          id: string
+          order_id: string
+          product_id: string
+          quantity: number
+          price_at_purchase: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          product_id: string
+          quantity: number
+          price_at_purchase: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          product_id?: string
+          quantity?: number
+          price_at_purchase?: number
+          created_at?: string
         }
         Relationships: []
       }

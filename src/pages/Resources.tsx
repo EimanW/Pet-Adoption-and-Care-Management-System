@@ -27,6 +27,33 @@ const Resources = () => {
 
   const categories = ["All", "Training", "Nutrition", "Grooming", "Health", "General", "Exercise"];
 
+  const fallbackArticles: Article[] = [
+    {
+      id: "fallback-training",
+      title: "Complete Guide to Puppy Training",
+      slug: "complete-guide-puppy-training",
+      category: "Training",
+      excerpt: "Learn essential training techniques for your new puppy, from basic commands to house training.",
+      content: "Start with positive reinforcement, keep sessions short, and stay consistent.",
+      image_url: null,
+      author_name: "Pet Care Team",
+      read_time: "8 min read",
+      published_at: new Date().toISOString()
+    },
+    {
+      id: "fallback-nutrition",
+      title: "Nutrition Basics for Cats",
+      slug: "nutrition-basics-cats",
+      category: "Nutrition",
+      excerpt: "Understand what your cat needs nutritionally at different life stages for optimal health.",
+      content: "Cats need animal protein, fresh water, and age-appropriate food.",
+      image_url: null,
+      author_name: "Pet Care Team",
+      read_time: "6 min read",
+      published_at: new Date().toISOString()
+    }
+  ];
+
   const categoryIcons: Record<string, any> = {
     Training: GraduationCap,
     Nutrition: Utensils,
@@ -37,26 +64,19 @@ const Resources = () => {
   };
 
   useEffect(() => {
-    fetchArticles();
-  }, []);
-
-  const fetchArticles = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('care_articles')
-        .select('*')
-        .order('published_at', { ascending: false });
-
-      if (error) throw error;
-      setArticles((data as unknown as Article[]) || []);
-    } catch (error: any) {
-      toast.error("Failed to load articles", {
-        description: error.message
-      });
-    } finally {
+    const loadArticles = async () => {
+      setLoading(true);
+      const { data, error } = await supabase.from("care_articles").select("*");
+      if (error) {
+        console.error(error.message);
+        setArticles(fallbackArticles);
+      } else {
+        setArticles((data || []).length > 0 ? data : fallbackArticles);
+      }
       setLoading(false);
-    }
-  };
+    };
+    loadArticles();
+  }, []);
 
   const filteredArticles = selectedCategory === "All" 
     ? articles 

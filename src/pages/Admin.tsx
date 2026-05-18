@@ -128,7 +128,7 @@ interface Order {
 
 const Admin = () => {
   const { toast } = useToast();
-  const { user, userRole, signOut } = useAuth();
+  const { user, userRole, signOut, loading } = useAuth();
   const navigate = useNavigate();
   const [applications, setApplications] = useState<Application[]>([]);
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
@@ -140,7 +140,7 @@ const Admin = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(true);
   const [petDialogOpen, setPetDialogOpen] = useState(false);
   const [articleDialogOpen, setArticleDialogOpen] = useState(false);
   const [productDialogOpen, setProductDialogOpen] = useState(false);
@@ -183,8 +183,9 @@ const Admin = () => {
 
   // Check if user is admin
   useEffect(() => {
+    if (loading) return; // wait for auth to initialize
     console.log('Admin check:', { user: user?.email, userRole, loading });
-    
+
     if (!user) {
       navigate('/login');
       return;
@@ -202,7 +203,7 @@ const Admin = () => {
     console.log('Admin access granted!');
     fetchAllData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, userRole, navigate]);
+  }, [user, userRole, loading, navigate]);
 
   const fetchAllData = async () => {
     await Promise.all([
@@ -241,7 +242,7 @@ const Admin = () => {
         variant: "destructive"
       });
     } finally {
-      setLoading(false);
+      setPageLoading(false);
     }
   };
 
@@ -328,25 +329,37 @@ const Admin = () => {
   };
 
   const fetchVolunteers = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('volunteers')
-        .select(`
-          *,
-          profiles (first_name, last_name, email, phone)
-        `)
-        .order('submitted_at', { ascending: false });
+    let tried = false;
+    const doFetch = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('volunteers')
+          .select(`
+            *,
+            profiles (first_name, last_name, email, phone)
+          `)
+          .order('submitted_at', { ascending: false });
 
-      if (error) throw error;
-      setVolunteers((data as unknown as Volunteer[]) || []);
-    } catch (error) {
-      console.error('Error fetching volunteers:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load volunteers",
-        variant: "destructive"
-      });
-    }
+        if (error) throw error;
+        setVolunteers((data as unknown as Volunteer[]) || []);
+      } catch (err: any) {
+        console.error('Error fetching volunteers:', err);
+        // Retry once if user is admin and this is the first failure
+        if (!tried && userRole === 'admin') {
+          tried = true;
+          console.log('Retrying fetchVolunteers after brief delay...');
+          await new Promise(r => setTimeout(r, 300));
+          return doFetch();
+        }
+        toast({
+          title: "Error",
+          description: err?.message || "Failed to load volunteers",
+          variant: "destructive"
+        });
+      }
+    };
+
+    return doFetch();
   };
 
   const fetchDonations = async () => {

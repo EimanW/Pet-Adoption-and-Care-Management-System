@@ -30,11 +30,11 @@ const Store = () => {
   const [showCart, setShowCart] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
   // Load products from Supabase
   useEffect(() => {
     const fetchProducts = async () => {
-      // @ts-expect-error - Supabase types don't include store_products yet
       const { data, error } = await supabase
         .from('store_products')
         .select('*')
@@ -61,6 +61,10 @@ const Store = () => {
 
     fetchProducts();
   }, []);
+
+  const displayedProducts = selectedCategory === 'All'
+    ? products
+    : products.filter(p => p.category === selectedCategory);
 
   const hardcodedProducts: Product[] = [
     {
@@ -222,7 +226,7 @@ const Store = () => {
         order_id: orderData.id,
         product_id: item.product.id,
         quantity: item.quantity,
-        price: item.product.price
+        price_at_purchase: item.product.price
       }));
 
       // @ts-expect-error - Supabase types don't include order_items yet
@@ -239,10 +243,10 @@ const Store = () => {
       // Clear cart and close dialog
       setCart([]);
       setShowCart(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error placing order:', error);
       toast.error("Failed to place order", {
-        description: "Please try again or contact support."
+        description: error?.message || "Please try again or contact support."
       });
     } finally {
       setIsCheckingOut(false);
@@ -277,8 +281,9 @@ const Store = () => {
           {categories.map((category) => (
             <Button 
               key={category} 
-              variant={category === "All" ? "default" : "outline"}
+              variant={category === selectedCategory ? "default" : "outline"}
               size="sm"
+              onClick={() => setSelectedCategory(category)}
             >
               {category}
             </Button>
@@ -287,7 +292,7 @@ const Store = () => {
 
         {/* Products Grid */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {products.map((product) => (
+          {displayedProducts.map((product) => (
             <Card key={product.id} className="overflow-hidden shadow-card hover:shadow-hover transition-shadow group">
               <div className="relative aspect-square overflow-hidden bg-muted">
                 <img 

@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Dashboard = () => {
-  const { user, userRole } = useAuth();
+  const { user, userRole, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<any>(null);
@@ -40,12 +40,13 @@ const Dashboard = () => {
   });
 
   useEffect(() => {
+    if (authLoading) return; // wait for auth to initialize
     if (!user) {
       navigate('/login');
       return;
     }
     fetchAllData();
-  }, [user, navigate]);
+  }, [user, authLoading, navigate]);
 
   const fetchAllData = async () => {
     await Promise.all([

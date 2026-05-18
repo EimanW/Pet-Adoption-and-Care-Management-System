@@ -7,9 +7,9 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   userRole: string | null;
-  signUp: (email: string, password: string, firstName: string, lastName: string) => Promise<{ error: any }>;
-  signIn: (email: string, password: string) => Promise<{ error: any }>;
-  signInWithGoogle: () => Promise<{ error: any }>;
+  signUp: (email: string, password: string, firstName: string, lastName: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signInWithGoogle: () => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   loading: boolean;
 }
@@ -23,52 +23,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  // Get role for a user - simplified and robust
+  const fetchUserRole = async (userId: string): Promise<string> => {
+    try {
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .limit(1);
+      
+      // Return first role if found, default to 'user'
+      return (data && data.length > 0) ? data[0].role : 'user';
+    } catch (err) {
+      console.error('Role fetch error:', err);
+      return 'user';
+    }
+  };
+
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        // Fetch user role after state update
-        if (session?.user) {
-          setTimeout(async () => {
-            const { data } = await supabase
-              .from('user_roles')
-              .select('role')
-              .eq('user_id', session.user.id)
-              .maybeSingle();
-            
-            setUserRole(data?.role ?? 'user');
-          }, 0);
+    let cleanup: (() => void) | undefined;
+    const initAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      setSession(session ?? null);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        const role = await fetchUserRole(session.user.id);
+        setUserRole(role);
+      }
+      setLoading(false);
+
+      const { data: listener } = supabase.auth.onAuthStateChange((event, sess) => {
+        setSession(sess ?? null);
+        setUser(sess?.user ?? null);
+        if (sess?.user) {
+          fetchUserRole(sess.user.id).then(r => setUserRole(r));
         } else {
           setUserRole(null);
         }
-      }
-    );
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        setTimeout(async () => {
-          const { data } = await supabase
-            .from('user_roles')
-            .select('role')
-            .eq('user_id', session.user.id)
-            .maybeSingle();
-          
-          setUserRole(data?.role ?? 'user');
-          setLoading(false);
-        }, 0);
-      } else {
-        setLoading(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+      });
+      cleanup = () => listener.subscription.unsubscribe();
+    };
+    initAuth();
+    return () => { if (cleanup) cleanup(); };
   }, []);
 
   const signUp = async (email: string, password: string, firstName: string, lastName: string) => {
@@ -89,10 +85,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error, data } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
+    if (!error) {
+      // update local state immediately
+      const session = data?.session ?? null;
+      setSession(session);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        const role = await fetchUserRole(session.user.id);
+        setUserRole(role);
+      }
+      navigate('/');
+    }
     return { error };
   };
 
@@ -109,8 +116,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
-    navigate('/');
+    const { error } = await supabase.auth.signOut();
+    if (error) console.error(error);
+    window.location.href = "/login";
   };
 
   return (

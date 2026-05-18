@@ -87,6 +87,8 @@ const PetDetail = () => {
     reason: ''
   });
 
+  const displayedFeedback = feedback;
+
   useEffect(() => {
     if (id) {
       fetchPetDetails();
@@ -107,7 +109,36 @@ const PetDetail = () => {
         .single();
 
       if (error) throw error;
-      setPet(data as unknown as Pet);
+      // Normalize fields used by the UI to avoid runtime errors
+      const raw: any = data || {};
+      const normalized = {
+        id: raw.id,
+        name: raw.name,
+        species: raw.species ?? raw.type ?? 'pet',
+        breed: raw.breed ?? '',
+        age: raw.age ?? null,
+        gender: raw.gender ?? null,
+        size: raw.size ?? null,
+        color: raw.color ?? null,
+        description: raw.description ?? '',
+        health_status: raw.health_status ?? null,
+        vaccination_status: raw.vaccination_status ?? null,
+        spayed_neutered: raw.spayed_neutered ?? false,
+        good_with_kids: raw.good_with_kids ?? false,
+        good_with_pets: raw.good_with_pets ?? false,
+        energy_level: raw.energy_level ?? null,
+        image_url: raw.image_url ?? null,
+        status: raw.status ?? null,
+        // legacy/app UI fields (safe defaults)
+        type: raw.species ?? raw.type ?? 'pet',
+        location: raw.location ?? raw.shelter_location ?? 'Unknown',
+        vaccinated: (raw.vaccination_status === 'up_to_date') || false,
+        neutered: raw.spayed_neutered ?? false,
+        medicalHistory: [] as any[],
+        specialNeeds: raw.special_needs ?? raw.health_status ?? ''
+      } as any;
+
+      setPet(normalized as unknown as Pet);
     } catch (error: any) {
       toast.error("Failed to load pet details", {
         description: error.message
@@ -489,16 +520,16 @@ const PetDetail = () => {
                 </Badge>
               </div>
               
-              <div className="flex flex-wrap gap-4 mt-4">
+                  <div className="flex flex-wrap gap-4 mt-4">
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Calendar className="h-4 w-4" />
-                  <span>{pet.age} {pet.age === 1 ? 'year' : 'years'} old</span>
+                  <span>{pet.age ?? '—'} {pet.age === 1 ? 'year' : 'years'} old</span>
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <MapPin className="h-4 w-4" />
-                  <span>{pet.location}</span>
+                  <span>{pet.location || 'Unknown'}</span>
                 </div>
-                <span className="capitalize text-muted-foreground">{pet.size} • {pet.gender}</span>
+                <span className="capitalize text-muted-foreground">{pet.size || '—'} • {pet.gender || '—'}</span>
               </div>
             </div>
 
@@ -571,29 +602,24 @@ const PetDetail = () => {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    {pet.medicalHistory.length > 0 ? (
-                      <div className="space-y-4">
-                        {pet.medicalHistory.map((record) => (
-                          <div key={record.id} className="border-l-2 border-health pl-4 pb-4">
-                            <div className="flex items-center justify-between mb-2">
-                              <Badge variant="outline" className="capitalize">
-                                {record.type}
-                              </Badge>
-                              <span className="text-sm text-muted-foreground">{record.date}</span>
-                            </div>
-                            <p className="text-sm mb-1">{record.description}</p>
-                            <p className="text-xs text-muted-foreground">By {record.vet}</p>
-                            {record.nextDue && (
-                              <p className="text-xs text-muted-foreground mt-2">
-                                Next due: {record.nextDue}
-                              </p>
-                            )}
+                        {medicalRecords && medicalRecords.length > 0 ? (
+                          <div className="space-y-4">
+                            {medicalRecords.map((record) => (
+                              <div key={record.id} className="border-l-2 border-health pl-4 pb-4">
+                                <div className="flex items-center justify-between mb-2">
+                                  <Badge variant="outline" className="capitalize">
+                                    {record.record_type}
+                                  </Badge>
+                                  <span className="text-sm text-muted-foreground">{new Date(record.date).toLocaleDateString()}</span>
+                                </div>
+                                <p className="text-sm mb-1">{record.description}</p>
+                                <p className="text-xs text-muted-foreground">By {record.veterinarian || 'N/A'}</p>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-muted-foreground">No medical history available</p>
-                    )}
+                        ) : (
+                          <p className="text-muted-foreground">No medical history available</p>
+                        )}
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -628,9 +654,9 @@ const PetDetail = () => {
                     <div>
                       <h4 className="font-semibold mb-2">Grooming</h4>
                       <p className="text-sm text-muted-foreground">
-                        {pet.breed.includes('Persian') && 'Daily brushing required to prevent matting'}
-                        {pet.breed.includes('Golden') && 'Weekly brushing, more during shedding season'}
-                        {!pet.breed.includes('Persian') && !pet.breed.includes('Golden') && 'Regular brushing to maintain healthy coat'}
+                        {(pet.breed || '').includes('Persian') && 'Daily brushing required to prevent matting'}
+                        {(pet.breed || '').includes('Golden') && 'Weekly brushing, more during shedding season'}
+                        {!((pet.breed || '').includes('Persian')) && !((pet.breed || '').includes('Golden')) && 'Regular brushing to maintain healthy coat'}
                       </p>
                     </div>
                   </CardContent>
@@ -647,15 +673,17 @@ const PetDetail = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {mockFeedback.length > 0 ? (
+                {displayedFeedback.length > 0 ? (
                   <div className="space-y-4">
-                    {mockFeedback.map((feedback) => (
-                      <div key={feedback.id} className="border-b pb-4 last:border-0">
+                    {displayedFeedback.map((item) => (
+                      <div key={item.id} className="border-b pb-4 last:border-0">
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="font-semibold">{feedback.userName}</span>
-                              {feedback.isVerifiedAdopter && (
+                              <span className="font-semibold">
+                                {item.profiles?.first_name || 'Adopter'} {item.profiles?.last_name || ''}
+                              </span>
+                              {item.adoption_applications?.submitted_at && (
                                 <Badge variant="secondary" className="text-xs">
                                   Verified Adopter
                                 </Badge>
@@ -666,7 +694,7 @@ const PetDetail = () => {
                                 <Star
                                   key={i}
                                   className={`w-4 h-4 ${
-                                    i < feedback.rating
+                                    i < item.rating
                                       ? "fill-yellow-500 text-yellow-500"
                                       : "text-gray-300"
                                   }`}
@@ -675,13 +703,10 @@ const PetDetail = () => {
                             </div>
                           </div>
                           <span className="text-sm text-muted-foreground">
-                            {new Date(feedback.submittedDate).toLocaleDateString()}
+                            {new Date(item.created_at).toLocaleDateString()}
                           </span>
                         </div>
-                        <p className="text-sm text-muted-foreground">{feedback.comment}</p>
-                        <p className="text-xs text-muted-foreground mt-2">
-                          Adopted on {new Date(feedback.adoptionDate).toLocaleDateString()}
-                        </p>
+                        <p className="text-sm text-muted-foreground">{item.comment}</p>
                       </div>
                     ))}
                   </div>
